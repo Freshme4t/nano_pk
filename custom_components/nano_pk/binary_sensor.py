@@ -1,4 +1,4 @@
-"""Binary sensors of the curated parameter set (pumps and pellet suction)."""
+"""Binary sensors of the curated parameter set (pumps, pellet suction, solar release)."""
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass, BinarySensorEntity
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
@@ -10,13 +10,13 @@ class HargassnerBinarySensor(CoordinatorEntity, BinarySensorEntity):
     """One status bit of the boiler."""
 
     _attr_has_entity_name = True
-    _attr_device_class = BinarySensorDeviceClass.RUNNING
 
-    def __init__(self, bridge, name, paramName, icon):
+    def __init__(self, bridge, name, paramName, icon, deviceClass):
         super().__init__(bridge)
         self._paramName = paramName
         self._attr_name = name
         self._attr_icon = icon
+        self._attr_device_class = BinarySensorDeviceClass(deviceClass) if deviceClass else None
         self._attr_unique_id = bridge.getUniqueIdBase() + paramName
         self._attr_device_info = {"identifiers": {(DOMAIN, bridge.getUniqueIdBase())}}
 
@@ -37,7 +37,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
     bridge = hass.data[DOMAIN][entry.entry_id]
     german = entry.data[CONF_LANG] == CONF_LANG_DE
     async_add_entities(
-        HargassnerBinarySensor(bridge, name_de if german else name_en, key, icon)
-        for key, name_en, name_de, icon in NANO2_BINARY_SENSORS
+        HargassnerBinarySensor(bridge, name_de if german else name_en, key, icon, device_class)
+        for key, name_en, name_de, icon, device_class in NANO2_BINARY_SENSORS
         if key in bridge.parameters()
     )

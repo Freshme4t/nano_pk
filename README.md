@@ -21,7 +21,7 @@ Zusätzlich zum Original ([TheRealKillaruna/nano_pk](https://github.com/TheRealK
 
 - Nachrichtenformat `NANO_V14R` für die Firmware V14.0HAR.r (125 Werte je Zeile)
 - Parametersatz `NANO2`: nur die Werte einer Anlage mit Puffer, einem Heizkreis und Warmwasser; Auswahl in `custom_components/nano_pk/profiles.py`
-- Pumpen und Saugturbine als Binärsensoren
+- Pumpen, Saugturbine und Solar-/Fremdwärmefreigabe als Binärsensoren
 - Kesselzustände „Füllen Start“, „Füllen“ und „Handbetrieb“
 - Einrichtungsdialog auf Deutsch und Englisch, mit den Vorgaben `NANO_V14R`, `NANO2` und `DE`
 - Unvollständige Zeilen und Verbindungsabbrüche werden behandelt; das Protokoll nennt erwartete und empfangene Werteanzahl

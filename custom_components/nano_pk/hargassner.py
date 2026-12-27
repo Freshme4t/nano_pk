@@ -59,6 +59,8 @@ class HargassnerParameter:
             self._stateClass = "total_increasing"
         elif key=="Lagerstand":
             self._stateClass = "total"
+        elif key=="UsePos": # position number, statistics make no sense
+            self._stateClass = None
         else:
             self._stateClass = "measurement"
     

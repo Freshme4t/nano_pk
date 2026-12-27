@@ -9,7 +9,7 @@ from .const import (
     BRIDGE_STATE_OK, CONF_UNIQUE_ID, PELLET_KWH_PER_KG
 )
 from .hargassner import HargassnerBridge
-from .profiles import NANO2_SENSORS
+from .profiles import HK_STATES_DE, HK_STATES_EN, NANO2_NAMES_DE, NANO2_SENSORS
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -192,6 +192,29 @@ class HargassnerStateSensor(HargassnerSensor):
         return "mdi:fireplace-off"
 
 
+class HargassnerCircuitStateSensor(HargassnerSensor):
+    """State of heating circuit 1 as text."""
+
+    def __init__(self, bridge, lang):
+        german = lang == CONF_LANG_DE
+        super().__init__(bridge, "Heizkreis 1 Zustand" if german else "Heating circuit 1 state", "HKZustand_1", "mdi:radiator")
+        self._states = HK_STATES_DE if german else HK_STATES_EN
+        self._stateClass = None
+        self._deviceClass = SensorDeviceClass.ENUM
+        self._attr_options = list(self._states)
+
+    @property
+    def native_value(self):
+        try:
+            idx = int(self.coordinator.getValue(self._paramName))
+        except (TypeError, ValueError):
+            return None
+        if 0 <= idx < len(self._states):
+            return self._states[idx]
+        _LOGGER.debug("Unknown state %d of heating circuit 1", idx)
+        return None
+
+
 class HargassnerConnectionSensor(CoordinatorEntity, SensorEntity):
     """Representation of the Bridge Connection State."""
 
@@ -247,12 +270,19 @@ def _build_entities(bridge, lang, param_set):
     elif param_set == CONF_PARAMS_NANO2:
         german = lang == CONF_LANG_DE
         known = bridge.parameters()
-        entities.append(HargassnerErrorSensor(bridge))
-        entities.append(HargassnerStateSensor(bridge, lang))
+        error, state, energy = HargassnerErrorSensor(bridge), HargassnerStateSensor(bridge, lang), HargassnerEnergySensor(bridge)
+        if german:
+            entities[0]._name = NANO2_NAMES_DE["connection"]
+            error._description = NANO2_NAMES_DE["error"]
+            state._description = NANO2_NAMES_DE["state"]
+            energy._description = NANO2_NAMES_DE["energy"]
+        entities.extend([error, state])
+        if "HKZustand_1" in known:
+            entities.append(HargassnerCircuitStateSensor(bridge, lang))
         for key, name_en, name_de, icon in NANO2_SENSORS:
             if key in known:
                 entities.append(HargassnerSensor(bridge, name_de if german else name_en, key, icon))
-        entities.append(HargassnerEnergySensor(bridge))
+        entities.append(energy)
     else:
         entities.extend([
             HargassnerErrorSensor(bridge),
