@@ -15,13 +15,28 @@ Read on to find out how to try it and let me know if it works!
 
 ---
 
+## Dieser Fork: Nano.2 mit Firmware V14.0HAR.r
+
+Zusätzlich zum Original ([TheRealKillaruna/nano_pk](https://github.com/TheRealKillaruna/nano_pk)):
+
+- Nachrichtenformat `NANO_V14R` für die Firmware V14.0HAR.r (125 Werte je Zeile)
+- Parametersatz `NANO2`: nur die Werte einer Anlage mit Puffer, einem Heizkreis und Warmwasser; Auswahl in `custom_components/nano_pk/profiles.py`
+- Pumpen und Saugturbine als Binärsensoren
+- Kesselzustände „Füllen Start“, „Füllen“ und „Handbetrieb“
+- Einrichtungsdialog auf Deutsch und Englisch, mit den Vorgaben `NANO_V14R`, `NANO2` und `DE`
+- Unvollständige Zeilen und Verbindungsabbrüche werden behandelt; das Protokoll nennt erwartete und empfangene Werteanzahl
+
+Port 23 der Heizung hat kein Passwort und darf nie aus dem Internet erreichbar sein.
+
+---
+
 ## Installation
 
 ### HACS (recommended)
 
 1. Open **HACS** in your Home Assistant UI.
 2. Go to **Integrations** → click the **⋮** menu → **Custom repositories**.
-3. Add `https://github.com/TheRealKillaruna/nano_pk` as an **Integration** repository.
+3. Add `https://github.com/Freshme4t/nano_pk` as an **Integration** repository.
 4. Click **Download** on the newly listed **Hargassner Nano-PK** integration.
 5. Restart Home Assistant.
 6. Go to **Settings → Devices & Services → Add Integration** and search for **Hargassner Nano-PK**.
@@ -58,9 +73,9 @@ The UI configuration flow (and the legacy YAML) support the following options:
 | Parameter | Required | Default | Description |
 |---|---|---|---|
 | `host` | **yes** | — | IP address of your heater. After connecting the heater to the local network the touch screen will display this. |
-| `msgformat` | **yes** | — | Firmware / message format. All Hargassner heaters with touch screen use different message formats depending on firmware version. Built-in templates are `NANO_V14K`, `NANO_V14L`, `NANO_V14M`, `NANO_V14N`, `NANO_V14N2` and `NANO_V14O3` (check the exact version on your touch screen). You can also paste a custom `<DAQPRJ>…</DAQPRJ>` XML string. |
+| `msgformat` | **yes** | — | Firmware / message format. All Hargassner heaters with touch screen use different message formats depending on firmware version. Built-in templates are `NANO_V14K`, `NANO_V14L`, `NANO_V14M`, `NANO_V14N`, `NANO_V14N2`, `NANO_V14O3` and `NANO_V14R` (Nano.2, V14.0HAR.r) (check the exact version on your touch screen). You can also paste a custom `<DAQPRJ>…</DAQPRJ>` XML string. |
 | `devicename` | no | `Hargassner` | Display name used for the heater's device card and entity names in Home Assistant. |
-| `parameters` | no | `STANDARD` | `STANDARD` exposes the most important sensors. `FULL` creates a sensor for every parameter sent by the heater. |
+| `parameters` | no | `STANDARD` | `STANDARD` exposes the most important sensors. `FULL` creates a sensor for every parameter sent by the heater. `NANO2` is a curated set for a Nano.2 with buffer, one heating circuit and hot water; edit `profiles.py` to change it. |
 | `language` | no | `EN` | Language for the boiler-state sensor text. Supported: `EN`, `DE`, `FR`. |
 | `unique_id` | no | `1` | Unique identifier used to distinguish multiple heaters. Only change if you run more than one heater. |
 

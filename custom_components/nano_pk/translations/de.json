@@ -1,0 +1,44 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Hargassner einrichten",
+        "description": "Verbindung zur Touch Tronic der Heizung.",
+        "data": {
+          "host": "IP-Adresse der Heizung",
+          "msgformat": "Nachrichtenformat / Firmware",
+          "devicename": "Gerätename",
+          "unique_id": "Eindeutige ID",
+          "parameters": "Parametersatz",
+          "language": "Sprache"
+        }
+      },
+      "custom_xml": {
+        "title": "Eigenes Nachrichtenformat",
+        "description": "Datei DAQ00000.DAQ von der SD-Karte im Texteditor öffnen und alles von DAQPRJ bis /DAQPRJ (einschließlich beider Tags) hier einfügen.",
+        "data": {
+          "custom_xml": "Block DAQPRJ…/DAQPRJ"
+        }
+      },
+      "reconfigure": {
+        "title": "Hargassner neu konfigurieren",
+        "description": "Verbindungseinstellungen ändern.",
+        "data": {
+          "host": "IP-Adresse der Heizung",
+          "msgformat": "Nachrichtenformat / Firmware",
+          "devicename": "Gerätename",
+          "parameters": "Parametersatz",
+          "language": "Sprache"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Keine Verbindung zur Heizung",
+      "invalid_xml": "Der Text beginnt nicht mit DAQPRJ oder ist kein gültiges XML."
+    },
+    "abort": {
+      "already_configured": "Dieses Gerät ist bereits eingerichtet",
+      "reconfigure_successful": "Neu konfiguriert"
+    }
+  }
+}

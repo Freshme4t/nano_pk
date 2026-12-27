@@ -4,11 +4,12 @@ import logging
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.components.sensor import SensorEntity, SensorDeviceClass, SensorStateClass
 from .const import (
-    DOMAIN, CONF_PARAMS, CONF_PARAMS_STANDARD, CONF_PARAMS_FULL,
+    DOMAIN, CONF_PARAMS, CONF_PARAMS_STANDARD, CONF_PARAMS_FULL, CONF_PARAMS_NANO2,
     CONF_LANG, CONF_LANG_DE, CONF_LANG_FR, CONF_LANG_EN,
     BRIDGE_STATE_OK, CONF_UNIQUE_ID, PELLET_KWH_PER_KG
 )
 from .hargassner import HargassnerBridge
+from .profiles import NANO2_SENSORS
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -163,11 +164,11 @@ class HargassnerStateSensor(HargassnerSensor):
         self._stateClass = None
         self._deviceClass = SensorDeviceClass.ENUM
         if lang==CONF_LANG_DE:
-            self._attr_options = ["Unbekannt", "Aus", "Startvorbereitung", "Kessel Start", "Zündüberwachung", "Zündung", "Übergang LB", "Leistungsbrand", "Gluterhaltung", "Warten auf EA", "Entaschung", "-", "Putzen"]
+            self._attr_options = ["Unbekannt", "Aus", "Startvorbereitung", "Kessel Start", "Zündüberwachung", "Zündung", "Übergang LB", "Leistungsbrand", "Gluterhaltung", "Warten auf EA", "Entaschung", "-", "Putzen", "Füllen Start", "Füllen", "Handbetrieb"]
         elif lang==CONF_LANG_FR:
-            self._attr_options = ["Inconnu", "Arrêt", "Préparation démarrage", "Démarrage chaudière", "Contrôle allumage", "Allumage", "Transition combustion", "Combustion", "Veille", "Décendrage dans 7mn", "Décendrage", "-", "Nettoyage"]
+            self._attr_options = ["Inconnu", "Arrêt", "Préparation démarrage", "Démarrage chaudière", "Contrôle allumage", "Allumage", "Transition combustion", "Combustion", "Veille", "Décendrage dans 7mn", "Décendrage", "-", "Nettoyage", "Début remplissage", "Remplissage", "Mode manuel"]
         else:
-            self._attr_options = ["Unknown", "Off", "Preparing start", "Boiler start", "Monitoring ignition", "Ignition", "Transition to FF", "Full firing", "Ember preservation", "Waiting for AR", "Ash removal", "-", "Cleaning"]
+            self._attr_options = ["Unknown", "Off", "Preparing start", "Boiler start", "Monitoring ignition", "Ignition", "Transition to FF", "Full firing", "Ember preservation", "Waiting for AR", "Ash removal", "-", "Cleaning", "Filling start", "Filling", "Manual mode"]
 
     @property
     def native_value(self):
@@ -242,6 +243,15 @@ def _build_entities(bridge, lang, param_set):
                 entities.append(HargassnerStateSensor(bridge, lang))
             else:
                 entities.append(HargassnerSensor(bridge, p.description().capitalize(), p.key()))
+        entities.append(HargassnerEnergySensor(bridge))
+    elif param_set == CONF_PARAMS_NANO2:
+        german = lang == CONF_LANG_DE
+        known = bridge.parameters()
+        entities.append(HargassnerErrorSensor(bridge))
+        entities.append(HargassnerStateSensor(bridge, lang))
+        for key, name_en, name_de, icon in NANO2_SENSORS:
+            if key in known:
+                entities.append(HargassnerSensor(bridge, name_de if german else name_en, key, icon))
         entities.append(HargassnerEnergySensor(bridge))
     else:
         entities.extend([

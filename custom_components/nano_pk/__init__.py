@@ -15,6 +15,7 @@ from .const import (
     CONF_PARAMS,
     CONF_PARAMS_STANDARD,
     CONF_PARAMS_FULL,
+    CONF_PARAMS_NANO2,
     CONF_LANG,
     CONF_LANG_EN,
     CONF_LANG_DE,
@@ -22,7 +23,7 @@ from .const import (
 )
 from .hargassner import HargassnerBridge
 
-PLATFORMS = [Platform.SENSOR]
+PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR]
 
 CONFIG_SCHEMA = vol.Schema(
     {
@@ -33,7 +34,7 @@ CONFIG_SCHEMA = vol.Schema(
                 vol.Optional(CONF_NAME, default="Hargassner"): cv.string,
                 vol.Optional(CONF_UNIQUE_ID, default="1"): cv.string,
                 vol.Optional(CONF_PARAMS, default=CONF_PARAMS_STANDARD): vol.In(
-                    [CONF_PARAMS_STANDARD, CONF_PARAMS_FULL]
+                    [CONF_PARAMS_STANDARD, CONF_PARAMS_FULL, CONF_PARAMS_NANO2]
                 ),
                 vol.Optional(CONF_LANG, default=CONF_LANG_EN): vol.In(
                     [CONF_LANG_EN, CONF_LANG_DE, CONF_LANG_FR]

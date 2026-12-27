@@ -130,6 +130,7 @@ class HargassnerBridge(DataUpdateCoordinator):
         self._paramData = {}
         self._expectedMsgLength = 0
         self._missedMsgs = 0
+        self._rest = b""  # incomplete last line of the previous read
         self._name = name + " connection"
         self._unique_id = uniqueId
         if not self.setMessageFormat(msgFormat):
@@ -182,9 +183,16 @@ class HargassnerBridge(DataUpdateCoordinator):
                 msgReceived = False
                 async with asyncio.timeout(BRIDGE_TIMEOUT):
                     data = await self._reader.read(64*1024)   # read up to 64k
-                lines = data.decode().strip().split("\n")
+                if not data:
+                    raise ConnectionError("connection closed by the heater")
+                *lines, self._rest = (self._rest + data).split(b"\n")
+                lengths = set()
                 for l in reversed(lines):
-                    msg = l.split()[1:] # remove first field "pm"
+                    fields = l.decode("cp1252", errors="replace").split()  # log lines may contain umlauts
+                    if not fields or fields[0] != "pm":
+                        continue
+                    msg = fields[1:]
+                    lengths.add(len(msg))
                     if len(msg) != self._expectedMsgLength:
                         continue
                     for param in self._paramData.values():
@@ -194,7 +202,10 @@ class HargassnerBridge(DataUpdateCoordinator):
                     self._missedMsgs = 0
                     break
                 if not msgReceived:
-                    _LOGGER.warning("HargassnerBridge.async_update(): Received message has unexpected length.")
+                    _LOGGER.warning(
+                        "HargassnerBridge.async_update(): No usable message. Expected %d values, received %s. "
+                        "If the numbers differ, the message format does not match the firmware.",
+                        self._expectedMsgLength, sorted(lengths) or "none")
                     self._missedMsgs += 1
                     if self._missedMsgs > 10: self._connectionOK = False    # reconnect if too many errors
             except Exception as e:
@@ -208,6 +219,7 @@ class HargassnerBridge(DataUpdateCoordinator):
                     await self._writer.wait_closed()
                 async with asyncio.timeout(BRIDGE_TIMEOUT):
                     self._reader, self._writer = await asyncio.open_connection(self._hostIP, TELNET_PORT)
+                self._rest = b""
                 self._connectionOK = True
             except Exception:
                 _LOGGER.error("HargassnerBridge.async_update(): Error opening connection")

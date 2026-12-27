@@ -15,6 +15,7 @@ from .const import (
     CONF_PARAMS,
     CONF_PARAMS_STANDARD,
     CONF_PARAMS_FULL,
+    CONF_PARAMS_NANO2,
     CONF_LANG,
     CONF_LANG_EN,
     CONF_LANG_DE,
@@ -76,13 +77,13 @@ class NanoPKConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         data_schema = vol.Schema(
             {
                 vol.Required(CONF_HOST): str,
-                vol.Required(CONF_FORMAT): vol.In(FORMAT_OPTIONS),
+                vol.Required(CONF_FORMAT, default="NANO_V14R"): vol.In(FORMAT_OPTIONS),
                 vol.Optional(CONF_NAME, default="Hargassner"): str,
                 vol.Optional(CONF_UNIQUE_ID, default="1"): str,
-                vol.Optional(CONF_PARAMS, default=CONF_PARAMS_STANDARD): vol.In(
-                    [CONF_PARAMS_STANDARD, CONF_PARAMS_FULL]
+                vol.Optional(CONF_PARAMS, default=CONF_PARAMS_NANO2): vol.In(
+                    [CONF_PARAMS_STANDARD, CONF_PARAMS_FULL, CONF_PARAMS_NANO2]
                 ),
-                vol.Optional(CONF_LANG, default=CONF_LANG_EN): vol.In(
+                vol.Optional(CONF_LANG, default=CONF_LANG_DE): vol.In(
                     [CONF_LANG_EN, CONF_LANG_DE, CONF_LANG_FR]
                 ),
             }
@@ -178,7 +179,7 @@ class NanoPKConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 vol.Required(CONF_FORMAT, default=format_default): vol.In(FORMAT_OPTIONS),
                 vol.Optional(CONF_NAME, default=entry.data.get(CONF_NAME, "Hargassner")): str,
                 vol.Optional(CONF_PARAMS, default=entry.data.get(CONF_PARAMS, CONF_PARAMS_STANDARD)): vol.In(
-                    [CONF_PARAMS_STANDARD, CONF_PARAMS_FULL]
+                    [CONF_PARAMS_STANDARD, CONF_PARAMS_FULL, CONF_PARAMS_NANO2]
                 ),
                 vol.Optional(CONF_LANG, default=entry.data.get(CONF_LANG, CONF_LANG_EN)): vol.In(
                     [CONF_LANG_EN, CONF_LANG_DE, CONF_LANG_FR]
