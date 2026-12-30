@@ -19,7 +19,7 @@ Read on to find out how to try it and let me know if it works!
 
 Zusätzlich zum Original ([TheRealKillaruna/nano_pk](https://github.com/TheRealKillaruna/nano_pk)):
 
-- Nachrichtenformat `NANO_V14R` für die Firmware V14.0HAR.r (125 Werte je Zeile)
+- Nachrichtenformat `NANO_V14R` für die Firmware V14.0HAR.r (127 Werte je Zeile; das SD-Log beschreibt nur 125, zwei undokumentierte Werte sind ergänzt)
 - Parametersatz `NANO2`: nur die Werte einer Anlage mit Puffer, einem Heizkreis und Warmwasser; Auswahl in `custom_components/nano_pk/profiles.py`
 - Pumpen, Saugturbine und Solar-/Fremdwärmefreigabe als Binärsensoren
 - Kesselzustände „Füllen Start“, „Füllen“ und „Handbetrieb“
