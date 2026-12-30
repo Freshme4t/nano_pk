@@ -1,104 +1,124 @@
-# nano_pk
+# nano_pk (fork for Nano.2, firmware V14.0HAR.r)
 
-[![hacs_badge](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://github.com/hacs/integration)
+Home Assistant integration for Hargassner pellet heating systems with Touch Tronic (touch-screen control).
 
-Home Assistant integration for Hargassner Nano-PK pellet heating systems.
+It reads the current state of the heater directly over your local network. No internet gateway and no cloud account are needed.
+The integration only reads data. It does **not** allow remote control of the heater.
 
-This custom component integrates Hargassner heaters equipped with Touch Tronic (touch-screen control) into Home Assistant.
-It adds sensors that display the current state of the heater.
-All you need is a direct LAN connection from the Touch Tronic to your local network — the internet gateway is not required.
-The nano_pk integration does **not** allow remote control of the heater.
+> **This is a fork.** The original integration was written by **Tobias Heimann ([TheRealKillaruna](https://github.com/TheRealKillaruna))**: [TheRealKillaruna/nano_pk](https://github.com/TheRealKillaruna/nano_pk).
+> If you do not have a Nano.2 with firmware V14.0HAR.r, the original is probably the better choice.
 
-I developed and tested it on a Nano-PK model, but it is likely to work on other Hargassner models as well.
-According to user reports it is also compatible with Rennergy Mini PK heaters.
-Read on to find out how to try it and let me know if it works!
+> **The changes in this fork are vibe-coded.** They were written by an AI assistant (Claude by Anthropic) on request of the fork owner, not by an experienced developer. The new message format was checked against data from a single heater, a Nano.2 25. Use it at your own risk and compare the values with the display of your heater.
 
 ---
 
-## Dieser Fork: Nano.2 mit Firmware V14.0HAR.r
+## What this fork adds
 
-Zusätzlich zum Original ([TheRealKillaruna/nano_pk](https://github.com/TheRealKillaruna/nano_pk)):
-
-- Nachrichtenformat `NANO_V14R` für die Firmware V14.0HAR.r (127 Werte je Zeile; das SD-Log beschreibt nur 125, zwei undokumentierte Werte sind ergänzt)
-- Parametersatz `NANO2`: nur die Werte einer Anlage mit Puffer, einem Heizkreis und Warmwasser; Auswahl in `custom_components/nano_pk/profiles.py`
-- Pumpen, Saugturbine und Solar-/Fremdwärmefreigabe als Binärsensoren
-- Kesselzustände „Füllen Start“, „Füllen“ und „Handbetrieb“
-- Einrichtungsdialog auf Deutsch und Englisch, mit den Vorgaben `NANO_V14R`, `NANO2` und `DE`
-- Unvollständige Zeilen und Verbindungsabbrüche werden behandelt; das Protokoll nennt erwartete und empfangene Werteanzahl
-
-Port 23 der Heizung hat kein Passwort und darf nie aus dem Internet erreichbar sein.
+- Message format `NANO_V14R` for firmware V14.0HAR.r. The heater sends 127 values per line, but its own SD card log describes only 125. The two undocumented values are included in the template.
+- Parameter set `NANO2`: only the values that matter for a system with buffer, one heating circuit, hot water and solar. The selection is in [`profiles.py`](custom_components/nano_pk/profiles.py).
+- Binary sensors for buffer pump, heating circuit pump, pellet suction and solar/external heat release (`NANO2` only)
+- State of heating circuit 1 as text (`NANO2` only)
+- Boiler states "Filling start", "Filling" and "Manual mode"
+- Setup dialog in English and German
+- Incomplete lines and lost connections are handled, and the log shows how many values were expected and received
 
 ---
 
 ## Installation
 
-### HACS (recommended)
+### Marketplace (Home Assistant 2026.11 or newer)
 
-1. Open **HACS** in your Home Assistant UI.
-2. Go to **Integrations** → click the **⋮** menu → **Custom repositories**.
-3. Add `https://github.com/Freshme4t/nano_pk` as an **Integration** repository.
-4. Click **Download** on the newly listed **Hargassner Nano-PK** integration.
+HACS became part of Home Assistant in version 2026.11 and is now called Marketplace.
+
+1. Go to **Settings → Marketplace**.
+2. Select **Add from link** in the upper-right corner.
+3. Enter `https://github.com/Freshme4t/nano_pk` and select **Add**. If you are asked for the type, choose **Integration**. If GitHub is not connected yet, Home Assistant asks you to connect it now.
+4. Open **Hargassner Nano-PK** and select **Install**.
 5. Restart Home Assistant.
-6. Go to **Settings → Devices & Services → Add Integration** and search for **Hargassner Nano-PK**.
-7. Enter your heater's IP address, firmware type and preferences in the configuration flow.
+6. Go to **Settings → Devices & services → Add integration** and search for **Hargassner Nano-PK**.
+7. Enter the IP address of your heater and check the other settings.
 
-### Manual install
+This fork and the original use the same integration name (`nano_pk`), so only one of them can be installed at a time.
 
-1. Create a folder `custom_components` in your Home Assistant `config` folder (if it does not yet exist).
-2. Copy everything from `custom_components/nano_pk` in this repository into `config/custom_components/nano_pk`.
-3. Restart Home Assistant.
-4. Go to **Settings → Devices & Services → Add Integration** and search for **Hargassner Nano-PK**.
+### HACS (Home Assistant 2026.10 or older)
 
-### Legacy YAML (deprecated)
+Open **HACS → ⋮ → Custom repositories**, add `https://github.com/Freshme4t/nano_pk` as type **Integration**, download it and continue with step 5 above.
 
-If you prefer the old YAML-based setup, add this to your `configuration.yaml` and restart Home Assistant:
+### Manual installation
+
+1. Copy the folder `custom_components/nano_pk` from this repository to `config/custom_components/nano_pk`.
+2. Restart Home Assistant and continue with step 6 above.
+
+### YAML (deprecated)
 
 ```yaml
 nano_pk:
   host: 192.168.0.10
-  msgformat: NANO_V14L
-  devicename: Nano-PK
-  parameters: STANDARD
+  msgformat: NANO_V14R
+  devicename: Hargassner
+  parameters: NANO2
   language: DE
 ```
 
-> **Note:** YAML configuration continues to work but is deprecated. The configuration flow allows you to change settings without editing YAML and is the recommended approach.
+The YAML settings are imported once at the first start. After that, use **Reconfigure** in the menu of the integration.
 
 ---
 
-## Configuration parameters
+## Configuration
 
-The UI configuration flow (and the legacy YAML) support the following options:
-
-| Parameter | Required | Default | Description |
+| Parameter | Default in the dialog | Default in YAML | Description |
 |---|---|---|---|
-| `host` | **yes** | — | IP address of your heater. After connecting the heater to the local network the touch screen will display this. |
-| `msgformat` | **yes** | — | Firmware / message format. All Hargassner heaters with touch screen use different message formats depending on firmware version. Built-in templates are `NANO_V14K`, `NANO_V14L`, `NANO_V14M`, `NANO_V14N`, `NANO_V14N2`, `NANO_V14O3` and `NANO_V14R` (Nano.2, V14.0HAR.r) (check the exact version on your touch screen). You can also paste a custom `<DAQPRJ>…</DAQPRJ>` XML string. |
-| `devicename` | no | `Hargassner` | Display name used for the heater's device card and entity names in Home Assistant. |
-| `parameters` | no | `STANDARD` | `STANDARD` exposes the most important sensors. `FULL` creates a sensor for every parameter sent by the heater. `NANO2` is a curated set for a Nano.2 with buffer, one heating circuit and hot water; edit `profiles.py` to change it. |
-| `language` | no | `EN` | Language for the boiler-state sensor text. Supported: `EN`, `DE`, `FR`. |
-| `unique_id` | no | `1` | Unique identifier used to distinguish multiple heaters. Only change if you run more than one heater. |
+| `host` | – | – | IP address of the heater, shown on its touch screen. Required. |
+| `msgformat` | `NANO_V14R` | – | Message format, depends on the firmware version shown on the touch screen: `NANO_V14K`, `NANO_V14L`, `NANO_V14M`, `NANO_V14N`, `NANO_V14N2`, `NANO_V14O3` or `NANO_V14R`. For other versions see below. Required. |
+| `devicename` | `Hargassner` | `Hargassner` | Name of the device in Home Assistant |
+| `parameters` | `NANO2` | `STANDARD` | `STANDARD`: the most important sensors. `FULL`: every value the heater sends. `NANO2`: curated set, see above. |
+| `language` | `DE` | `EN` | Language of the state texts: `EN`, `DE` or `FR`. With `NANO2` it also sets the entity names (German for `DE`, otherwise English). |
+| `unique_id` | `1` | `1` | Only change this if you have more than one heater. |
 
 ---
 
-## Using custom message formats (other models or firmware)
-
-If your model or firmware is not covered by the built-in templates, follow these steps:
+## Other models or firmware versions
 
 1. Enable **SD logging** on the touch screen and insert an SD card for a few seconds.
-2. Check the card on your computer: look for a file named `DAQ00000.DAQ` (or similar).
-3. Open the file in a text editor and copy the XML section `<DAQPRJ>…</DAQPRJ>` at the very beginning.
-4. Paste the entire section, including quotation marks, into the **Message format** field of the configuration flow (or into `configuration.yaml` as `msgformat: "<DAQPRJ>…</DAQPRJ>"`).
-5. Use `FULL` parameters during the first run to see which channels are available.
+2. Look for a file named `DAQ00000.DAQ` (or similar) on the card.
+3. Open it in a text editor and copy the section from `<DAQPRJ>` to `</DAQPRJ>` at the very beginning, including both tags.
+4. Choose `custom` as message format in the setup dialog and paste the section in the next step. In YAML, put it in quotes: `msgformat: "<DAQPRJ>…</DAQPRJ>"`.
+5. Use the parameter set `FULL` first to see which values are available.
 
 ---
 
-## Acknowledgements
+## Troubleshooting
 
-[This code](https://github.com/Jahislove/Hargassner) by @Jahislove was very helpful for understanding the messages sent by the heater — thank you!
+- **All sensors stay unknown:** Look for `nano_pk` under **Settings → System → Logs**. A message like `Expected 125 values, received [127]` means that the message format does not match your firmware.
+- **Cannot connect:** Check the IP address. The heater must be connected to your network, and port 23 must be reachable from Home Assistant.
+
+**Security:** Port 23 of the heater has no password. Never make it reachable from the internet. Do not publish complete SD card logs, because they contain serial numbers and the system code of your heater.
+
+---
+
+## Credits
+
+- **[Tobias Heimann (TheRealKillaruna)](https://github.com/TheRealKillaruna)**: author of the original integration. Almost everything here is his work.
+- **[Jahislove](https://github.com/Jahislove)**: his project [Hargassner](https://github.com/Jahislove/Hargassner) helped the original author to understand the messages sent by the heater.
+- **Contributors to the original:** [kreiseder](https://github.com/kreiseder), [gerherha](https://github.com/gerherha), [luitner](https://github.com/luitner) and [mducommun](https://github.com/mducommun)
+
+Additional sources for this fork:
+
+- **[VierNeunStein/hargassner_nano](https://github.com/VierNeunStein/hargassner_nano)**: pointed to the undocumented values in the data of related heaters
+- **[juergenschorb/hargassner-modbus](https://github.com/juergenschorb/hargassner-modbus)**: meaning of the state codes of boiler and heating circuit
+
+This is an unofficial project. It is not affiliated with or supported by Hargassner.
 
 ---
 
 ## Feedback
 
-You can leave feedback for this custom component in the [corresponding thread](https://community.home-assistant.io/t/hargassner-heating-integration/288568) at the Home Assistant community forum.
+Please report problems with this fork to the fork owner and not to the original author.
+Feedback on the original integration is welcome in its [thread in the Home Assistant community forum](https://community.home-assistant.io/t/hargassner-heating-integration/288568).
+
+---
+
+## License
+
+Licensed under the [Apache License 2.0](LICENSE), the same license as the original project.
+Copyright 2021 Tobias Heimann. Changes in this fork: copyright 2026 Freshme4t. See [NOTICE](NOTICE) for the list of changes.

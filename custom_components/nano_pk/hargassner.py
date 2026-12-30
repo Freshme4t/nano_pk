@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+# Modified 2026 by Freshme4t, see NOTICE
 """
 Created on Wed Mar  3 22:22:58 2021
 

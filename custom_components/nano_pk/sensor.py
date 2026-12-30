@@ -1,3 +1,4 @@
+# Modified 2026 by Freshme4t, see NOTICE
 """Platform for sensor integration."""
 import logging
 

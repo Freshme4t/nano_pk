@@ -1,3 +1,4 @@
+# Modified 2026 by Freshme4t, see NOTICE
 """The Hargassner Nano-PK integration."""
 import homeassistant.helpers.config_validation as cv
 import voluptuous as vol

@@ -1,3 +1,4 @@
+# Modified 2026 by Freshme4t, see NOTICE
 """Config flow for Hargassner Nano-PK integration."""
 import asyncio
 import logging

@@ -1,2 +1,14 @@
 Home Assistant custom component to integrate Hargassner pellet heatings.
 Copyright 2021 Tobias Heimann
+
+This is a modified version of https://github.com/TheRealKillaruna/nano_pk
+Modifications copyright 2026 Freshme4t, licensed under the Apache License, Version 2.0.
+The modifications were written with an AI assistant (Claude by Anthropic).
+
+Changed files:
+  README.md, NOTICE
+  custom_components/nano_pk/__init__.py, config_flow.py, const.py, hargassner.py, sensor.py, manifest.json
+Added files:
+  custom_components/nano_pk/binary_sensor.py, profiles.py
+  custom_components/nano_pk/templates/NANO_V14R.xml
+  custom_components/nano_pk/translations/de.json, en.json
