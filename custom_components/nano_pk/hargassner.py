@@ -136,6 +136,7 @@ class HargassnerBridge(DataUpdateCoordinator):
         self._rest = b""  # incomplete last line of the previous read
         self._name = name + " connection"
         self._unique_id = uniqueId
+        self.cloud = None  # optional control through the Hargassner portal
         if not self.setMessageFormat(msgFormat):
             raise ValueError(f"Invalid message format: '{msgFormat[:200]}...'")
         

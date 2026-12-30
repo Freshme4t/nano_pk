@@ -40,5 +40,120 @@
       "already_configured": "This device is already configured",
       "reconfigure_successful": "Re-configuration was successful"
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Options",
+        "description": "Heating value and efficiency are used for energy consumption and heat output.\n\nControl (optional): With the credentials for web.hargassner.at the heater can be controlled through the Hargassner cloud. The credentials are stored in Home Assistant. Leave the email empty to switch control off. The measured values are always read locally.",
+        "data": {
+          "heat_value": "Heating value of the pellets (kWh/kg)",
+          "efficiency": "Efficiency (%)",
+          "cloud_email": "Email (web.hargassner.at)",
+          "cloud_password": "Password (empty = unchanged)"
+        }
+      },
+      "installation": {
+        "title": "Choose heater",
+        "data": {
+          "cloud_installation": "Heater"
+        }
+      }
+    },
+    "error": {
+      "password_missing": "Please enter the password",
+      "cloud_auth": "Wrong email or password",
+      "cloud_connect": "The Hargassner portal cannot be reached or gave an unexpected answer",
+      "cloud_no_heater": "This account has no heater"
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "portal": {
+        "name": "Hargassner portal"
+      }
+    },
+    "sensor": {
+      "portal_sync": {
+        "name": "Last portal update"
+      }
+    },
+    "select": {
+      "heater_program": {
+        "name": "Heater program",
+        "state": {
+          "program_off": "Off",
+          "program_boiler": "Boiler (hot water only)",
+          "program_automatic": "Automatic",
+          "program_stop_firing": "Stop firing",
+          "program_manual": "Manual",
+          "program_chimney_sweeper": "Chimney sweeper"
+        }
+      },
+      "circuit_mode": {
+        "name": "Heating circuit {number} mode",
+        "state": {
+          "mode_off": "Off",
+          "mode_automatic": "Automatic",
+          "mode_heating": "Heating",
+          "mode_reduction": "Reduction",
+          "mode_bridge_reduction": "1x heating",
+          "mode_bridge_heating": "1x reduction"
+        }
+      },
+      "bathroom_heating": {
+        "name": "Heating circuit {number} summer bathroom heating",
+        "state": {
+          "mode_on": "On",
+          "mode_off": "Off"
+        }
+      },
+      "solar_mode": {
+        "name": "Solar mode",
+        "state": {
+          "mode_on": "On",
+          "mode_off": "Off",
+          "true": "On",
+          "false": "Off"
+        }
+      }
+    },
+    "number": {
+      "hot_water_target": {
+        "name": "Hot water {number} target"
+      },
+      "pellet_stock": {
+        "name": "Set pellet stock"
+      },
+      "room_correction": {
+        "name": "Heating circuit {number} temperature correction"
+      },
+      "room_heating": {
+        "name": "Heating circuit {number} room temperature heating"
+      },
+      "room_reduction": {
+        "name": "Heating circuit {number} room temperature reduction"
+      },
+      "steepness": {
+        "name": "Heating circuit {number} steepness"
+      },
+      "limit_heating": {
+        "name": "Heating circuit {number} off above outside temperature"
+      },
+      "limit_day": {
+        "name": "Heating circuit {number} day reduction off above"
+      },
+      "limit_night": {
+        "name": "Heating circuit {number} night reduction off above"
+      }
+    },
+    "button": {
+      "force_charge": {
+        "name": "Hot water {number} one-time charge"
+      },
+      "confirm_events": {
+        "name": "Confirm messages"
+      }
+    }
   }
 }

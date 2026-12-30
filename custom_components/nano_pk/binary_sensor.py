@@ -1,7 +1,11 @@
 """Binary sensors of the curated parameter set (pumps, pellet suction, solar release)."""
+from functools import partial
+
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass, BinarySensorEntity
+from homeassistant.const import EntityCategory
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
+from .cloud import CloudEntity, setup_cloud_entities
 from .const import CONF_LANG, CONF_LANG_DE, CONF_PARAMS, CONF_PARAMS_NANO2, DOMAIN
 from .profiles import NANO2_BINARY_SENSORS
 
@@ -30,8 +34,25 @@ class HargassnerBinarySensor(CoordinatorEntity, BinarySensorEntity):
         return None if value is None else value == "True"
 
 
+class HargassnerPortalSensor(CloudEntity, BinarySensorEntity):
+    """Shows if the portal can be reached and the heater is connected to it."""
+
+    _attr_device_class = BinarySensorDeviceClass.CONNECTIVITY
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    @property
+    def available(self):
+        return True
+
+    @property
+    def is_on(self):
+        return self.coordinator.last_update_success and self.coordinator.online
+
+
 async def async_setup_entry(hass, entry, async_add_entities):
-    """Set up binary sensors; only the curated parameter set has any."""
+    """Set up binary sensors; the status bits belong to the curated parameter set."""
+    setup_cloud_entities(hass, entry, async_add_entities, lambda cloud: [
+        ("portal", partial(HargassnerPortalSensor, cloud, "portal"))])
     if entry.data[CONF_PARAMS] != CONF_PARAMS_NANO2:
         return
     bridge = hass.data[DOMAIN][entry.entry_id]

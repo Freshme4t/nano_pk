@@ -6,6 +6,7 @@ import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import (
     DOMAIN,
@@ -21,10 +22,14 @@ from .const import (
     CONF_LANG_EN,
     CONF_LANG_DE,
     CONF_LANG_FR,
+    CONF_CLOUD_EMAIL,
+    CONF_CLOUD_PASSWORD,
+    CONF_CLOUD_INSTALLATION,
 )
+from .cloud import CloudClient, CloudCoordinator
 from .hargassner import HargassnerBridge
 
-PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR]
+PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR, Platform.SELECT, Platform.NUMBER, Platform.BUTTON]
 
 CONFIG_SCHEMA = vol.Schema(
     {
@@ -76,7 +81,22 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     hass.data[DOMAIN][entry.entry_id] = bridge
 
+    # Optional control through the Hargassner portal. It must never hold up or break the local values.
+    options = entry.options
+    if options.get(CONF_CLOUD_EMAIL) and options.get(CONF_CLOUD_INSTALLATION):
+        client = CloudClient(
+            async_get_clientsession(hass),
+            options[CONF_CLOUD_EMAIL],
+            options.get(CONF_CLOUD_PASSWORD, ""),
+            options[CONF_CLOUD_INSTALLATION],
+        )
+        bridge.cloud = CloudCoordinator(hass, entry, client, {"identifiers": {(DOMAIN, unique_id)}})
+        entry.async_on_unload(bridge.cloud.cancel_refresh)
+
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+
+    if bridge.cloud:
+        entry.async_create_background_task(hass, bridge.cloud.async_refresh(), "nano_pk portal")
     return True
 
 

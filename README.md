@@ -2,13 +2,13 @@
 
 Home Assistant integration for Hargassner pellet heating systems with Touch Tronic (touch-screen control).
 
-It reads the current state of the heater directly over your local network. No internet gateway and no cloud account are needed.
-The integration only reads data. It does **not** allow remote control of the heater.
+It reads the current state of the heater directly over your local network. No internet gateway and no cloud account are needed for that.
+The local connection is read-only. If you want to control the heater as well, you can switch on [control through the Hargassner portal](#control-optional).
 
 > **This is a fork.** The original integration was written by **Tobias Heimann ([TheRealKillaruna](https://github.com/TheRealKillaruna))**: [TheRealKillaruna/nano_pk](https://github.com/TheRealKillaruna/nano_pk).
 > If you do not have a Nano.2 with firmware V14.0HAR.r, the original is probably the better choice.
 
-> **The changes in this fork are vibe-coded.** They were written by an AI assistant (Claude by Anthropic) on request of the fork owner, not by an experienced developer. The new message format was checked against data from a single heater, a Nano.2 25. Use it at your own risk and compare the values with the display of your heater.
+> **The changes in this fork are vibe-coded.** They were written by an AI assistant (Claude by Anthropic) on request of the fork owner, not by an experienced developer. The new message format was checked with a single heater, a Nano.2 25. Control through the portal was only tested with a simulated portal so far. Use it at your own risk and compare the values with the display of your heater.
 
 ---
 
@@ -19,6 +19,9 @@ The integration only reads data. It does **not** allow remote control of the hea
 - Binary sensors for buffer pump, heating circuit pump, pellet suction and solar/external heat release (`NANO2` only)
 - State of heating circuit 1 as text (`NANO2` only)
 - Boiler states "Filling start", "Filling" and "Manual mode"
+- Optional control through the Hargassner portal: operating modes, solar mode, temperatures and hot water charge
+- Heat output in kWh, with adjustable heating value and efficiency
+- Texts for almost 300 error numbers in English and German
 - Setup dialog in English and German
 - Incomplete lines and lost connections are handled, and the log shows how many values were expected and received
 
@@ -75,6 +78,43 @@ The YAML settings are imported once at the first start. After that, use **Reconf
 | `language` | `DE` | `EN` | Language of the state texts: `EN`, `DE` or `FR`. With `NANO2` it also sets the entity names (German for `DE`, otherwise English). |
 | `unique_id` | `1` | `1` | Only change this if you have more than one heater. |
 
+### Options
+
+Open the integration under **Settings → Devices & services** and select **Configure**.
+
+| Option | Default | Description |
+|---|---|---|
+| Heating value | 4.8 kWh/kg | Energy in the pellets. Used for *Energy consumption* and *Heat output*. |
+| Efficiency | 90 % | Used for *Heat output* only: pellets × heating value × efficiency |
+| Email and password | empty | Credentials for [web.hargassner.at](https://web.hargassner.at). Only needed for control, see below. |
+
+Set heating value and efficiency once at the beginning. A later change also changes the total, and the energy statistics then show a jump. Use either *Energy consumption* or *Heat output* in the energy dashboard, not both.
+
+---
+
+## Control (optional)
+
+The local port of the heater does not accept commands. Control therefore goes through the Hargassner cloud, the same way as the Hargassner app. It is **off by default**: without credentials the integration never contacts the cloud. The measured values are always read locally, even if control is switched on or the cloud is down.
+
+**To switch it on:** set *Freigabe Fernsteuerung* (parameter 21b) on the heater to active, then enter email and password for web.hargassner.at in the options. To switch it off, clear the email.
+
+Only the settings that the portal offers for your heater appear:
+
+- **Heater program:** off, boiler (hot water only), automatic, stop firing
+- **Heating circuit mode:** off, automatic, heating, 1x heating, reduction, 1x reduction
+- **Solar mode**
+- **Numbers:** temperature correction, room temperatures, steepness, switch-off limits, hot water target, pellet stock
+- **Buttons:** one-time hot water charge, confirm messages
+
+Good to know:
+
+- These entities change your real heating system. With the programs *off* and *boiler* the radiators stay cold.
+- A change takes a moment. The integration checks the result after 20 seconds and otherwise reads the portal every 5 minutes.
+- The button for the hot water charge is shown for every hot water tank, even if the portal does not announce it. Your heater may refuse it.
+- Manual mode and starting the pellet suction are not possible, because the portal does not offer them.
+- The credentials are stored in the configuration of Home Assistant and therefore also in its backups.
+- The interface of the portal is not documented by Hargassner and can change at any time.
+
 ---
 
 ## Other models or firmware versions
@@ -104,6 +144,8 @@ The YAML settings are imported once at the first start. After that, use **Reconf
 
 Additional sources for this fork:
 
+- **[bauer-group/IP-HargassnerIntegration](https://github.com/bauer-group/IP-HargassnerIntegration)** (MIT License): error texts and the idea for the heat output
+- **[knirzinger/hargassner-ha](https://github.com/knirzinger/hargassner-ha)** and **[gdepouilly/hargassner](https://github.com/gdepouilly/hargassner)**: showed how the Hargassner portal works and which settings it offers. The code for the portal in this fork was written from scratch.
 - **[VierNeunStein/hargassner_nano](https://github.com/VierNeunStein/hargassner_nano)**: pointed to the undocumented values in the data of related heaters
 - **[juergenschorb/hargassner-modbus](https://github.com/juergenschorb/hargassner-modbus)**: meaning of the state codes of boiler and heating circuit
 
@@ -121,4 +163,4 @@ Feedback on the original integration is welcome in its [thread in the Home Assis
 ## License
 
 Licensed under the [Apache License 2.0](LICENSE), the same license as the original project.
-Copyright 2021 Tobias Heimann. Changes in this fork: copyright 2026 Freshme4t. See [NOTICE](NOTICE) for the list of changes.
+Copyright 2021 Tobias Heimann. Changes in this fork: copyright 2026 Freshme4t. See [NOTICE](NOTICE) for the list of changes and for the MIT License of the error texts by BAUER GROUP.

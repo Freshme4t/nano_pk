@@ -40,5 +40,120 @@
       "already_configured": "Dieses Gerät ist bereits eingerichtet",
       "reconfigure_successful": "Neu konfiguriert"
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Optionen",
+        "description": "Heizwert und Wirkungsgrad bestimmen Energieverbrauch und Wärmemenge.\n\nSteuerung (optional): Mit den Zugangsdaten von web.hargassner.at lässt sich die Heizung über die Hargassner-Cloud steuern. Die Zugangsdaten werden in Home Assistant gespeichert. E-Mail leer lassen, um die Steuerung auszuschalten. Die Messwerte kommen immer lokal.",
+        "data": {
+          "heat_value": "Heizwert der Pellets (kWh/kg)",
+          "efficiency": "Wirkungsgrad (%)",
+          "cloud_email": "E-Mail (web.hargassner.at)",
+          "cloud_password": "Passwort (leer = unverändert)"
+        }
+      },
+      "installation": {
+        "title": "Heizung auswählen",
+        "data": {
+          "cloud_installation": "Heizung"
+        }
+      }
+    },
+    "error": {
+      "password_missing": "Bitte das Passwort eingeben",
+      "cloud_auth": "E-Mail oder Passwort falsch",
+      "cloud_connect": "Das Hargassner-Portal ist nicht erreichbar oder antwortet unerwartet",
+      "cloud_no_heater": "In diesem Konto ist keine Heizung eingetragen"
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "portal": {
+        "name": "Hargassner-Portal"
+      }
+    },
+    "sensor": {
+      "portal_sync": {
+        "name": "Letzter Abgleich mit dem Portal"
+      }
+    },
+    "select": {
+      "heater_program": {
+        "name": "Kesselprogramm",
+        "state": {
+          "program_off": "Aus",
+          "program_boiler": "Boiler (nur Warmwasser)",
+          "program_automatic": "Automatik",
+          "program_stop_firing": "Feuerung aus",
+          "program_manual": "Handbetrieb",
+          "program_chimney_sweeper": "Rauchfangkehrer"
+        }
+      },
+      "circuit_mode": {
+        "name": "Heizkreis {number} Modus",
+        "state": {
+          "mode_off": "Aus",
+          "mode_automatic": "Automatik",
+          "mode_heating": "Heizen",
+          "mode_reduction": "Absenken",
+          "mode_bridge_reduction": "1x Heizen",
+          "mode_bridge_heating": "1x Absenken"
+        }
+      },
+      "bathroom_heating": {
+        "name": "Heizkreis {number} Sommer-Badheizen",
+        "state": {
+          "mode_on": "Ein",
+          "mode_off": "Aus"
+        }
+      },
+      "solar_mode": {
+        "name": "Solarbetrieb",
+        "state": {
+          "mode_on": "Ein",
+          "mode_off": "Aus",
+          "true": "Ein",
+          "false": "Aus"
+        }
+      }
+    },
+    "number": {
+      "hot_water_target": {
+        "name": "Warmwasser {number} Solltemperatur"
+      },
+      "pellet_stock": {
+        "name": "Pelletvorrat korrigieren"
+      },
+      "room_correction": {
+        "name": "Heizkreis {number} Temperaturkorrektur"
+      },
+      "room_heating": {
+        "name": "Heizkreis {number} Raumtemperatur Heizen"
+      },
+      "room_reduction": {
+        "name": "Heizkreis {number} Raumtemperatur Absenken"
+      },
+      "steepness": {
+        "name": "Heizkreis {number} Steilheit"
+      },
+      "limit_heating": {
+        "name": "Heizkreis {number} Aus über Außentemperatur"
+      },
+      "limit_day": {
+        "name": "Heizkreis {number} Tagabsenkung aus über"
+      },
+      "limit_night": {
+        "name": "Heizkreis {number} Nachtabsenkung aus über"
+      }
+    },
+    "button": {
+      "force_charge": {
+        "name": "Warmwasser {number} Einmalladung"
+      },
+      "confirm_events": {
+        "name": "Meldungen quittieren"
+      }
+    }
   }
 }

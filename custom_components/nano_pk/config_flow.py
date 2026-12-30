@@ -6,7 +6,10 @@ import xml.etree.ElementTree as xml
 import voluptuous as vol
 
 from homeassistant import config_entries
+from homeassistant.core import callback
 from homeassistant.data_entry_flow import FlowResult
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.selector import TextSelector, TextSelectorConfig, TextSelectorType
 
 from .const import (
     DOMAIN,
@@ -24,7 +27,15 @@ from .const import (
     CONF_UNIQUE_ID,
     BRIDGE_TIMEOUT,
     TELNET_PORT,
+    PELLET_KWH_PER_KG,
+    CONF_HEAT_VALUE,
+    CONF_EFFICIENCY,
+    DEFAULT_EFFICIENCY,
+    CONF_CLOUD_EMAIL,
+    CONF_CLOUD_PASSWORD,
+    CONF_CLOUD_INSTALLATION,
 )
+from .cloud import CloudAuthError, CloudClient, CloudError
 from .hargassner import HargassnerMessageTemplates
 
 _LOGGER = logging.getLogger(__name__)
@@ -44,6 +55,11 @@ class NanoPKConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         super().__init__()
         self._user_input = None
         self._reconfigure_entry = None
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry):
+        return NanoPKOptionsFlow()
 
     async def async_step_user(
         self, user_input: dict | None = None
@@ -201,4 +217,76 @@ class NanoPKConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         return self.async_create_entry(
             title=import_config.get(CONF_NAME, "Hargassner"),
             data=import_config,
+        )
+
+
+class NanoPKOptionsFlow(config_entries.OptionsFlowWithReload):
+    """Energy calculation and optional control through the Hargassner portal."""
+
+    def __init__(self):
+        self._options = {}
+        self._installations = {}
+
+    async def async_step_init(self, user_input=None):
+        errors = {}
+        old = self.config_entry.options
+
+        if user_input is not None:
+            self._options = {
+                CONF_HEAT_VALUE: user_input[CONF_HEAT_VALUE],
+                CONF_EFFICIENCY: user_input[CONF_EFFICIENCY],
+            }
+            email = user_input.get(CONF_CLOUD_EMAIL, "").strip()
+            if not email:  # control switched off, forget the credentials
+                return self.async_create_entry(data=self._options)
+
+            password = user_input.get(CONF_CLOUD_PASSWORD, "")
+            if not password and email == old.get(CONF_CLOUD_EMAIL):
+                password = old.get(CONF_CLOUD_PASSWORD, "")
+            self._options.update({CONF_CLOUD_EMAIL: email, CONF_CLOUD_PASSWORD: password})
+
+            if not password:
+                errors["base"] = "password_missing"
+            elif not user_input.get(CONF_CLOUD_PASSWORD) and old.get(CONF_CLOUD_INSTALLATION):
+                # Credentials unchanged: also works while the portal is down
+                self._options[CONF_CLOUD_INSTALLATION] = old[CONF_CLOUD_INSTALLATION]
+                return self.async_create_entry(data=self._options)
+            else:
+                try:
+                    client = CloudClient(async_get_clientsession(self.hass), email, password)
+                    self._installations = await client.installations()
+                except CloudAuthError:
+                    errors["base"] = "cloud_auth"
+                except CloudError as err:
+                    _LOGGER.warning("Hargassner portal: %s", err)
+                    errors["base"] = "cloud_connect"
+                else:
+                    if len(self._installations) == 1:
+                        return await self.async_step_installation(
+                            {CONF_CLOUD_INSTALLATION: next(iter(self._installations))})
+                    if self._installations:
+                        return await self.async_step_installation()
+                    errors["base"] = "cloud_no_heater"
+
+        shown = {**old, **(user_input or {})}
+        return self.async_show_form(
+            step_id="init",
+            errors=errors,
+            data_schema=vol.Schema({
+                vol.Required(CONF_HEAT_VALUE, default=shown.get(CONF_HEAT_VALUE, PELLET_KWH_PER_KG)):
+                    vol.All(vol.Coerce(float), vol.Range(min=3, max=6)),
+                vol.Required(CONF_EFFICIENCY, default=shown.get(CONF_EFFICIENCY, DEFAULT_EFFICIENCY)):
+                    vol.All(vol.Coerce(float), vol.Range(min=50, max=110)),
+                vol.Optional(CONF_CLOUD_EMAIL, description={"suggested_value": shown.get(CONF_CLOUD_EMAIL, "")}): str,
+                vol.Optional(CONF_CLOUD_PASSWORD): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
+            }),
+        )
+
+    async def async_step_installation(self, user_input=None):
+        """Choose the heater if the account has more than one."""
+        if user_input is not None:
+            return self.async_create_entry(data={**self._options, **user_input})
+        return self.async_show_form(
+            step_id="installation",
+            data_schema=vol.Schema({vol.Required(CONF_CLOUD_INSTALLATION): vol.In(self._installations)}),
         )

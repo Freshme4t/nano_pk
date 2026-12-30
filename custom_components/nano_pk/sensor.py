@@ -1,14 +1,19 @@
 # Modified 2026 by Freshme4t, see NOTICE
 """Platform for sensor integration."""
 import logging
+from functools import partial
 
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.components.sensor import SensorEntity, SensorDeviceClass, SensorStateClass
+from homeassistant.const import EntityCategory
+from .cloud import CloudEntity, setup_cloud_entities
 from .const import (
     DOMAIN, CONF_PARAMS, CONF_PARAMS_STANDARD, CONF_PARAMS_FULL, CONF_PARAMS_NANO2,
     CONF_LANG, CONF_LANG_DE, CONF_LANG_FR, CONF_LANG_EN,
-    BRIDGE_STATE_OK, CONF_UNIQUE_ID, PELLET_KWH_PER_KG
+    BRIDGE_STATE_OK, CONF_UNIQUE_ID, PELLET_KWH_PER_KG,
+    CONF_HEAT_VALUE, CONF_EFFICIENCY, DEFAULT_EFFICIENCY
 )
+from .errors import ERRORS
 from .hargassner import HargassnerBridge
 from .profiles import HK_STATES_DE, HK_STATES_EN, NANO2_NAMES_DE, NANO2_SENSORS
 
@@ -88,8 +93,11 @@ class HargassnerSensor(CoordinatorEntity, SensorEntity):
 
 class HargassnerEnergySensor(HargassnerSensor):
 
-    def __init__(self, bridge):
-        super().__init__(bridge, "Energy consumption", "Verbrauchszähler", "mdi:radiator")
+    def __init__(self, bridge, factor=PELLET_KWH_PER_KG, description="Energy consumption", suffix="-E"):
+        """factor: kWh per kg of pellets"""
+        super().__init__(bridge, description, "Verbrauchszähler", "mdi:radiator")
+        self._factor = factor
+        self._suffix = suffix
         self._deviceClass = SensorDeviceClass.ENERGY
         self._unit = "kWh"
 
@@ -98,58 +106,36 @@ class HargassnerEnergySensor(HargassnerSensor):
         try:
             val = self.coordinator.getValue(self._paramName)
             if val is not None:
-                return PELLET_KWH_PER_KG * float(val)
+                return round(self._factor * float(val), 1)
         except Exception:
             pass
         return None
 
     @property
     def unique_id(self):
-        return self._unique_id + self._paramName + "-E"
+        return self._unique_id + self._paramName + self._suffix
 
 
 class HargassnerErrorSensor(HargassnerSensor):
 
-    ERRORS = {
-        "5" : "Aschelade entleeren", 
-        "6" : "Aschelade zu voll", 
-       "29" : "Verbrennungsstörung", 
-       "30" : "Batterie leer", 
-       "31" : "Blockade Einschubmotor", 
-       "32" : "Füllzeit überschritten", 
-       "70" : "Pelletslagerstand niedrig", 
-       "89" : "Schieberost schwergängig", 
-       "93" : "Aschelade offen", 
-      "155" : "Spülung defekt", 
-      "227" : "Lagerraumschalter aus", 
-      "228" : "Pelletsbehälter fast leer", 
-      "229" : "Füllstandsmelder kontrollieren", 
-      "371" : "Brennraum prüfen"
-    }
-
-    def __init__(self, bridge):
+    def __init__(self, bridge, lang):
         super().__init__(bridge, "Operation", "Störung", "mdi:alert")
+        self._german = lang == CONF_LANG_DE
         self._stateClass = None
-        self._deviceClass = SensorDeviceClass.ENUM
-        self._attr_options = ["OK", "Unknown", "Unknown Error"] + list(self.ERRORS.values())
+        self._deviceClass = None  # plain text, so that unknown numbers can be shown as well
+        self._attr_options = None
 
     @property
     def native_value(self):
         rawState = self.coordinator.getValue(self._paramName)
-        if rawState is None: 
-            return "Unknown"
-        elif rawState == "False":
+        if rawState is None:
+            return None
+        if rawState == "False":
             return "OK"
-        else:
-            try:
-                errorID = self.coordinator.getValue("Störungs Nr")
-                errorDescr = self.ERRORS.get(errorID)
-                if errorDescr is None:
-                    return "Unknown Error"
-                else:
-                    return errorDescr
-            except Exception:
-                return "Unknown Error"
+        number = self.coordinator.getValue("Störungs Nr")
+        if number in ERRORS:
+            return ERRORS[number][1 if self._german else 0]
+        return f"{'Störung' if self._german else 'Error'} {number}"
 
     @property
     def icon(self):
@@ -252,26 +238,44 @@ class HargassnerConnectionSensor(CoordinatorEntity, SensorEntity):
         else: return "mdi:network-off-outline"
 
 
+class HargassnerPortalSyncSensor(CloudEntity, SensorEntity):
+    """Time of the last successful update from the Hargassner portal."""
+
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    @property
+    def available(self):
+        return True
+
+    @property
+    def native_value(self):
+        return self.coordinator.last_sync
+
+
 # --- CONFIGURATION AND SETUP ---
 
 
-def _build_entities(bridge, lang, param_set):
+def _build_entities(bridge, lang, param_set, heat_value=PELLET_KWH_PER_KG, efficiency=DEFAULT_EFFICIENCY):
     """Build the list of sensor entities for the given bridge and settings."""
     entities = [HargassnerConnectionSensor(bridge)]
+    energy = HargassnerEnergySensor(bridge, heat_value)
+    heat = HargassnerEnergySensor(
+        bridge, heat_value * efficiency / 100, "Wärmemenge" if lang == CONF_LANG_DE else "Heat output", "-H")
 
     if param_set == CONF_PARAMS_FULL:
         for p in bridge.parameters().values():
             if p.key() == "Störung":
-                entities.append(HargassnerErrorSensor(bridge))
+                entities.append(HargassnerErrorSensor(bridge, lang))
             elif p.key() == "ZK":
                 entities.append(HargassnerStateSensor(bridge, lang))
             else:
                 entities.append(HargassnerSensor(bridge, p.description().capitalize(), p.key()))
-        entities.append(HargassnerEnergySensor(bridge))
+        entities.extend([energy, heat])
     elif param_set == CONF_PARAMS_NANO2:
         german = lang == CONF_LANG_DE
         known = bridge.parameters()
-        error, state, energy = HargassnerErrorSensor(bridge), HargassnerStateSensor(bridge, lang), HargassnerEnergySensor(bridge)
+        error, state = HargassnerErrorSensor(bridge, lang), HargassnerStateSensor(bridge, lang)
         if german:
             entities[0]._name = NANO2_NAMES_DE["connection"]
             error._description = NANO2_NAMES_DE["error"]
@@ -283,10 +287,10 @@ def _build_entities(bridge, lang, param_set):
         for key, name_en, name_de, icon in NANO2_SENSORS:
             if key in known:
                 entities.append(HargassnerSensor(bridge, name_de if german else name_en, key, icon))
-        entities.append(energy)
+        entities.extend([energy, heat])
     else:
         entities.extend([
-            HargassnerErrorSensor(bridge),
+            HargassnerErrorSensor(bridge, lang),
             HargassnerStateSensor(bridge, lang),
             HargassnerSensor(bridge, "Boiler temperature", "TK"),
             HargassnerSensor(bridge, "Smoke gas temperature", "TRG"),
@@ -301,7 +305,8 @@ def _build_entities(bridge, lang, param_set):
             HargassnerSensor(bridge, "Pellet stock", "Lagerstand", "mdi:silo"),
             HargassnerSensor(bridge, "Pellet consumption", "Verbrauchszähler", "mdi:basket-unfill"),
             HargassnerSensor(bridge, "Flow temperature", "TVL_1", "mdi:coolant-temperature"),
-            HargassnerEnergySensor(bridge),
+            energy,
+            heat,
         ])
 
     return entities
@@ -313,6 +318,12 @@ async def async_setup_entry(hass, entry, async_add_entities):
     lang = entry.data[CONF_LANG]
     param_set = entry.data[CONF_PARAMS]
 
-    entities = _build_entities(bridge, lang, param_set)
+    entities = _build_entities(
+        bridge, lang, param_set,
+        entry.options.get(CONF_HEAT_VALUE, PELLET_KWH_PER_KG),
+        entry.options.get(CONF_EFFICIENCY, DEFAULT_EFFICIENCY),
+    )
+    setup_cloud_entities(hass, entry, async_add_entities, lambda cloud: [
+        ("portal_sync", partial(HargassnerPortalSyncSensor, cloud, "portal_sync"))])
     async_add_entities(entities)
     _LOGGER.info("Hargassner Nano-PK: %d entities added via config entry.", len(entities))
