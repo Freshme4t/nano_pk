@@ -9,7 +9,8 @@ Changed files:
   README.md, NOTICE
   custom_components/nano_pk/__init__.py, config_flow.py, const.py, hargassner.py, sensor.py, manifest.json, strings.json
 Added files:
-  custom_components/nano_pk/binary_sensor.py, button.py, cloud.py, errors.py, number.py, profiles.py, select.py
+  custom_components/nano_pk/binary_sensor.py, button.py, cloud.py, datetime.py, diagnostics.py,
+  errors.py, number.py, portal_parameters.py, profiles.py, select.py, text.py
   custom_components/nano_pk/templates/NANO_V14R.xml
   custom_components/nano_pk/translations/de.json, en.json
 

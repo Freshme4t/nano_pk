@@ -4,6 +4,7 @@ from functools import partial
 from homeassistant.components.select import SelectEntity
 
 from .cloud import CloudParameterEntity, setup_cloud_entities
+from .portal_parameters import PortalParameterEntity, editable_rows
 
 # key (translation), widget, parameter, icon
 SELECTS = [
@@ -38,7 +39,34 @@ class HargassnerSelect(CloudParameterEntity, SelectEntity):
         await self._write(self._values[option])
 
 
+class HargassnerParameterSelect(PortalParameterEntity, SelectEntity):
+    """A selection of the parameter list. The option texts come from the portal."""
+
+    _attr_icon = "mdi:tune"
+
+    @property
+    def _items(self):
+        items = self.row.get("items")
+        pairs = items.items() if isinstance(items, dict) else enumerate(items or [])
+        return {str(text): int(index) for index, text in pairs}
+
+    @property
+    def options(self):
+        return list(self._items)
+
+    @property
+    def current_option(self):
+        selected = self.row.get("selected")
+        return next((text for text, index in self._items.items() if str(index) == str(selected)), None)
+
+    async def async_select_option(self, option):
+        await self._write({"selected": self._items[option]})
+
+
 def _build(cloud):
+    for pid, row in editable_rows(cloud, "SELECT"):
+        if row.get("items"):
+            yield ("parameter", pid), partial(HargassnerParameterSelect, cloud, pid)
     for widget in cloud.data or []:
         for key, widget_type, parameter, icon in SELECTS:
             options = widget.parameters.get(parameter, {}).get("options")

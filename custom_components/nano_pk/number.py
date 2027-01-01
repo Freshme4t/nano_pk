@@ -5,6 +5,7 @@ from homeassistant.components.number import NumberEntity, NumberMode
 from homeassistant.const import EntityCategory
 
 from .cloud import CloudParameterEntity, setup_cloud_entities
+from .portal_parameters import PortalParameterEntity, editable_rows
 
 # key (translation), widget, parameter, unit, min, max, step, icon, setting
 # The limits are only used if the portal does not send any.
@@ -61,7 +62,48 @@ class HargassnerNumber(CloudParameterEntity, NumberEntity):
         await self._write(int(value) if float(value).is_integer() else round(value, 2))
 
 
+class HargassnerParameterNumber(PortalParameterEntity, NumberEntity):
+    """A number of the parameter list."""
+
+    _attr_mode = NumberMode.BOX
+    _attr_icon = "mdi:tune"
+
+    @property
+    def native_unit_of_measurement(self):
+        return self.row.get("unit") or None
+
+    @property
+    def native_min_value(self):
+        return float(min(self.row["range"]))
+
+    @property
+    def native_max_value(self):
+        return float(max(self.row["range"]))
+
+    @property
+    def native_step(self):
+        return float(self.row.get("increment") or 1)
+
+    @property
+    def native_value(self):
+        value = self.row.get("value")
+        return float(value) if isinstance(value, (int, float)) else None
+
+    async def async_set_native_value(self, value):
+        low, step = self.native_min_value, self.native_step
+        value = round(low + round((value - low) / step) * step, 3)  # only multiples of the step are accepted
+        await self._write({"value": int(value) if value.is_integer() else value})
+
+
+def _has_range(row):
+    limits = row.get("range")
+    return isinstance(limits, list) and len(limits) > 1 and all(isinstance(x, (int, float)) for x in limits)
+
+
 def _build(cloud):
+    for pid, row in editable_rows(cloud, "NUMERIC"):
+        if _has_range(row):
+            yield ("parameter", pid), partial(HargassnerParameterNumber, cloud, pid)
     for widget in cloud.data or []:
         for key, widget_type, parameter, *rest in NUMBERS:
             if widget.type.startswith(widget_type) and parameter in widget.parameters:

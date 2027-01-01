@@ -29,7 +29,8 @@ from .const import (
 from .cloud import CloudClient, CloudCoordinator
 from .hargassner import HargassnerBridge
 
-PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR, Platform.SELECT, Platform.NUMBER, Platform.BUTTON]
+PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR, Platform.SELECT, Platform.NUMBER, Platform.BUTTON,
+             Platform.TEXT, Platform.DATETIME]
 
 CONFIG_SCHEMA = vol.Schema(
     {

@@ -106,10 +106,18 @@ Only the settings that the portal offers for your heater appear:
 - **Numbers:** temperature correction, room temperatures, steepness, switch-off limits, hot water target, pellet stock
 - **Buttons:** one-time hot water charge, confirm messages
 
+The list under **Parameter** in the portal is available too. On a Nano.2 these are:
+
+- **Time programs** for hot water, heating circuit and pellet filling. They are text fields: `05:45-12:00, 15:00-23:00`. Only quarter hours are possible, and `-` means no time range. Weekly programs with different times per day are not supported.
+- **Holiday mode**
+- **Points in time:** firing off, chimney sweeper
+- **Numbers:** room temperatures, switch-off limits, remote control lock after use of the display, and others
+- **Allow remote maintenance** and **allow remote control** are disabled by default and can be enabled in the entity settings. If you switch off remote control, Home Assistant is locked out, and you have to switch it on again at the heater.
+
 Good to know:
 
 - These entities change your real heating system. With the programs *off* and *boiler* the radiators stay cold.
-- A change takes a moment. The integration checks the result after 20 seconds and otherwise reads the portal every 5 minutes.
+- A change takes a moment. The integration checks the result after 20 seconds and otherwise reads the portal every 5 minutes, the parameter list every 30 minutes.
 - The button for the hot water charge is shown for every hot water tank, even if the portal does not announce it. Your heater may refuse it.
 - Manual mode and starting the pellet suction are not possible, because the portal does not offer them.
 - The credentials are stored in the configuration of Home Assistant and therefore also in its backups.
@@ -130,6 +138,7 @@ Good to know:
 ## Troubleshooting
 
 - **All sensors stay unknown:** Look for `nano_pk` under **Settings → System → Logs**. A message like `Expected 125 values, received [127]` means that the message format does not match your firmware.
+- **A setting is missing:** Open the integration, choose **⋮ → Download diagnostics** and check which widgets and parameters the portal offers. Credentials, names and addresses are left out, but read the file before you publish it.
 - **Cannot connect:** Check the IP address. The heater must be connected to your network, and port 23 must be reachable from Home Assistant.
 
 **Security:** Port 23 of the heater has no password. Never make it reachable from the internet. Do not publish complete SD card logs, because they contain serial numbers and the system code of your heater.
@@ -146,6 +155,7 @@ Additional sources for this fork:
 
 - **[bauer-group/IP-HargassnerIntegration](https://github.com/bauer-group/IP-HargassnerIntegration)** (MIT License): error texts and the idea for the heat output
 - **[knirzinger/hargassner-ha](https://github.com/knirzinger/hargassner-ha)** and **[gdepouilly/hargassner](https://github.com/gdepouilly/hargassner)**: showed how the Hargassner portal works and which settings it offers. The code for the portal in this fork was written from scratch.
+- **[rs77760/ha-hargassner-control](https://github.com/rs77760/ha-hargassner-control)** (MIT License): showed how the parameter list of the portal is read and changed
 - **[VierNeunStein/hargassner_nano](https://github.com/VierNeunStein/hargassner_nano)**: pointed to the undocumented values in the data of related heaters
 - **[juergenschorb/hargassner-modbus](https://github.com/juergenschorb/hargassner-modbus)**: meaning of the state codes of boiler and heating circuit
 

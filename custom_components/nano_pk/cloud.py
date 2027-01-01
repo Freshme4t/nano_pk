@@ -27,6 +27,7 @@ HEADERS = {"Branding": "BRANDING_HARGASSNER", "User-Agent": "nano_pk (+https://g
 TIMEOUT = 25
 UPDATE_INTERVAL = timedelta(minutes=5)  # same as the portal itself
 REFRESH_AFTER_WRITE = 20  # seconds until the heater has reported the change
+PARAMETER_INTERVAL = 1800  # seconds between two readings of the parameter list
 
 
 class CloudError(HomeAssistantError):
@@ -48,28 +49,30 @@ class CloudClient:
         self._token = None
         self._token_expires = 0.0
 
-    async def _send(self, method, path, body=None, auth=True):
-        """Send one request, return (status, decoded JSON or None)."""
+    async def _send(self, method, path, body=None, auth=True, etag=None):
+        """Send one request, return (status, decoded JSON or None, ETag or None)."""
         if not path.startswith("/"):
             raise CloudError("Unexpected address from the Hargassner portal")
         headers = dict(HEADERS)
         if auth:
             headers["Authorization"] = f"Bearer {self._token}"
+        if etag:
+            headers["If-Match"] = etag
         try:
             async with self._session.request(
                 method, API_URL + path, json=body, headers=headers, timeout=aiohttp.ClientTimeout(total=TIMEOUT)
             ) as response:
                 if 200 <= response.status < 300 and response.status != 204 and method != "PATCH":
                     try:
-                        return response.status, await response.json(content_type=None)
+                        return response.status, await response.json(content_type=None), response.headers.get("ETag")
                     except ValueError:
-                        return response.status, None
-                return response.status, None
+                        pass
+                return response.status, None, None
         except (aiohttp.ClientError, TimeoutError) as err:
             raise CloudError(f"Hargassner portal not reachable ({type(err).__name__})") from err
 
     async def login(self):
-        status, body = await self._send("POST", "/auth/login", {
+        status, body, _ = await self._send("POST", "/auth/login", {
             "email": self._email, "password": self._password,
             "client_id": WEB_CLIENT_ID, "client_secret": WEB_CLIENT_SECRET,
         }, auth=False)
@@ -83,19 +86,25 @@ class CloudClient:
         self._token = body["access_token"]
         self._token_expires = time.monotonic() + max(60, int(body.get("expires_in") or 1800) - 300)
 
-    async def request(self, method, path, body=None):
-        """Send an authenticated request; log in first if needed."""
+    async def request(self, method, path, body=None, etag=None):
+        """Send an authenticated request and return the decoded answer."""
+        return (await self.request_with_etag(method, path, body, etag))[0]
+
+    async def request_with_etag(self, method, path, body=None, etag=None):
+        """Same as request, but return (answer, ETag); log in first if needed."""
         fresh = False
         if self._token is None or time.monotonic() >= self._token_expires:
             await self.login()
             fresh = True
-        status, result = await self._send(method, path, body)
+        status, result, new_etag = await self._send(method, path, body, etag=etag)
         if status == 401 and not fresh:
             await self.login()
-            status, result = await self._send(method, path, body)
+            status, result, new_etag = await self._send(method, path, body, etag=etag)
+        if status == 412:
+            raise CloudError("The setting was changed at the same time. Please try again")
         if not 200 <= status < 300:
             raise CloudError(f"The Hargassner portal refused the request (status {status})")
-        return result
+        return result, new_etag
 
     async def installations(self):
         """Return {id: name} of all heaters of the account."""
@@ -108,6 +117,26 @@ class CloudClient:
         if not isinstance(result, dict) or not isinstance(result.get("data"), list):
             raise CloudError("Unexpected answer from the Hargassner portal")
         return result
+
+    async def devices(self):
+        """Return the ids of the controllers of this installation."""
+        result = _dict(await self.request("GET", f"/installations/{self.installation}?with=devices"))
+        result = _dict(result.get("data")) or result
+        return [str(d["id"]) for d in result.get("devices") or [] if isinstance(d, dict) and d.get("id")]
+
+    async def parameters(self, device):
+        """Return the customer parameters as {id: row}."""
+        rows = {}
+        for page in range(1, 11):
+            result = _dict(await self.request(
+                "GET", f"/devices/{device}/parameters?filterLevel=customer&page={page}&per_page=100"))
+            data = result.get("data")
+            if not isinstance(data, list) or not data:
+                break
+            rows.update({str(r["id"]).lower(): r for r in data if isinstance(r, dict) and r.get("id") is not None})
+            if page >= (_dict(result.get("meta")).get("last_page") or 1):
+                break
+        return rows
 
 
 class CloudWidget:
@@ -140,10 +169,54 @@ class CloudCoordinator(DataUpdateCoordinator):
         self.online = False
         self.last_sync = None
         self._cancel_refresh = None
+        self.german = entry.data["language"] == "DE"
+        self.parameters = {}
+        self.parameter_error = None
+        self._device = None
+        self._parameters_due = 0.0
+
+    async def _async_update_parameters(self):
+        """Read the parameter list now and then. The other entities work without it."""
+        if time.monotonic() < self._parameters_due:
+            return
+        self._parameters_due = time.monotonic() + PARAMETER_INTERVAL
+        try:
+            if self._device is None:
+                # One controller is the normal case. With several, the first one is the leading heater.
+                devices = await self.client.devices()
+                if not devices:
+                    raise CloudError("The portal does not list a controller")
+                self._device = devices[0]
+            self.parameters = await self.client.parameters(self._device)
+            self.parameter_error = None
+        except CloudAuthError:
+            raise
+        except CloudError as err:
+            if self.parameter_error is None:
+                _LOGGER.warning("The parameter list of the Hargassner portal cannot be read: %s", err)
+            self.parameter_error = str(err)
+
+    async def write_parameter(self, pid, values):
+        """Change an entry of the parameter list."""
+        row = self.parameters.get(pid)
+        if row is None:
+            raise HomeAssistantError("The Hargassner portal does not offer this setting at the moment")
+        path = f"/devices/{self._device}/parameters/{row['id']}"
+        # The portal expects the current revision, so that parallel changes are not overwritten.
+        detail, etag = await self.client.request_with_etag("GET", path)
+        detail = _dict(_dict(detail).get("data"))
+        if detail.get("type") != row.get("type"):
+            raise CloudError("Unexpected answer from the Hargassner portal")
+        await self.client.request("PATCH", path, values, etag)
+        row.update(values)
+        self.async_update_listeners()
+        self._parameters_due = 0.0
+        self.refresh_soon()
 
     async def _async_update_data(self):
         try:
             raw = await self.client.widgets()
+            await self._async_update_parameters()
         except CloudAuthError as err:
             # Do not lock the account by trying a wrong password again and again
             self.update_interval = None
@@ -200,8 +273,9 @@ class CloudEntity(CoordinatorEntity):
 
     def __init__(self, cloud, key):
         super().__init__(cloud)
-        self._attr_translation_key = key
-        self._attr_unique_id = cloud.id_base + key
+        if key:
+            self._attr_translation_key = key
+            self._attr_unique_id = cloud.id_base + key
         self._attr_device_info = cloud.device_info
 
 
